@@ -6,33 +6,34 @@ import Footer from '../../components/Footer.astro';
 
 export const prerender = false;
 
-const CMS_URL = 'https://cms.purduehackers.com';
+import { CMS_URL } from '../../lib/projects';
 
 const { id } = Astro.params;
-
 let project: ShelterProject | null = null;
-let error: string | null = null;
-
-try {
-  const response = await fetch(`${CMS_URL}/api/shelter/${id}?depth=1`);
-  if (!response.ok) {
-    if (response.status === 404) {
-      return Astro.redirect('/404');
-    }
-    throw new Error(`Failed to fetch project: ${response.status}`);
+if (id && /^[1-9]\d*$/.test(id)) {
+  try {
+    const response = await fetch(`${CMS_URL}/api/shelter/${id}?depth=1`);
+    if (response.ok) project = await response.json();
+    else if (response.status !== 404) throw new Error(`Project returned ${response.status}`);
+  } catch (e) {
+    console.error('Error fetching project:', e);
+    Astro.response.status = 503;
+    Astro.response.headers.set('Cache-Control', 'no-store');
   }
-  project = await response.json();
-} catch (e) {
-  error = e instanceof Error ? e.message : 'Failed to load project';
-  console.error('Error fetching project:', e);
 }
-
-const imageUrl = project?.image.url.startsWith('http')
-  ? project.image.url
-  : `${CMS_URL}${project?.image.url}`;
+if (!project && Astro.response.status !== 503) Astro.response.status = 404;
+const unavailable = Astro.response.status === 503;
+const error = unavailable ? 'We couldn’t load this project.' : 'Project not found.';
+const imageUrl = project?.image?.url ? new URL(project.image.url, CMS_URL).href : undefined;
+const summary = project?.description.replace(/\s+/g, ' ').trim() || '';
+const description = summary.length > 160 ? summary.slice(0, 157).replace(/\s+\S*$/, '') + '…' : summary;
 ---
 
-<Layout title={project ? `${project.name} - Project Shelter` : 'Project Not Found'}>
+<Layout
+  title={project ? `${project.name} | Purdue Hackers Project Shelter` : error}
+  description={description}
+  image={imageUrl}
+>
   <div class="min-h-screen bg-amber-700 relative">
     <!-- Cork texture layers -->
     <div class="absolute inset-0 cork-texture"></div>
@@ -57,12 +58,14 @@ const imageUrl = project?.image.url.startsWith('http')
         Back to all projects
       </a>
 
-      {error ? (
+      {!project ? (
         <div class="max-w-md mx-auto bg-white/90 p-6 rounded-lg shadow-lg text-center">
-          <p class="text-red-600 font-medium">Oops! {error}</p>
-          <p class="text-gray-600 mt-2">Please try again later.</p>
+          <h1 class="text-red-600 font-medium">{error}</h1>
+          <p class="text-gray-600 mt-2">
+            {unavailable ? 'Please try again later.' : 'See the projects still looking for maintainers.'}
+          </p>
         </div>
-      ) : project ? (
+      ) : (
         <div class="max-w-4xl mx-auto">
           <!-- Main card -->
           <article class="bg-white p-6 md:p-10 shadow-2xl relative">
@@ -170,7 +173,7 @@ const imageUrl = project?.image.url.startsWith('http')
             });
           </script>
         </div>
-      ) : null}
+      )}
 
       <!-- Footer -->
       <Footer />

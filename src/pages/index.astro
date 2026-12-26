@@ -1,33 +1,29 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import ProjectCard from "../components/ProjectCard.astro";
-import type { ShelterProject, PayloadResponse } from "../types/shelter";
+import type { ShelterProject } from "../types/shelter";
+import { listProjects } from "../lib/projects";
 import Footer from "../components/Footer.astro";
 
-const CMS_URL = "https://cms.purduehackers.com";
-
 let projects: ShelterProject[] = [];
-let error: string | null = null;
-let projectHomeText: string = "Loading...";
-
+let error = false;
 try {
-    const response = await fetch(`${CMS_URL}/api/shelter?depth=1`);
-    if (!response.ok) {
-        throw new Error(`Failed to fetch projects: ${response.status}`);
-    }
-    const data: PayloadResponse<ShelterProject> = await response.json();
-    projects = data.docs;
-    projectHomeText =
-        projects.length > 1
-            ? `${projects.length} Projects Need Homes!`
-            : `1 Project Needs a Home!`;
+    projects = await listProjects();
 } catch (e) {
-    error = e instanceof Error ? e.message : "Failed to load projects";
     console.error("Error fetching projects:", e);
+    error = true;
+    Astro.response.status = 503;
+    Astro.response.headers.set("Cache-Control", "no-store");
 }
+const projectHomeText = projects.length === 1
+    ? "1 Project Needs a Home!"
+    : `${projects.length} Projects Need Homes!`;
 ---
 
-<Layout title="Project Shelter - Find Your Next Project">
+<Layout
+    title="Project Shelter | Adopt a Purdue Hackers project"
+    description="Find a Purdue Hackers project that needs a new maintainer. Read what each project does and how to take it over."
+>
     <!-- Corkboard background -->
     <div class="min-h-screen bg-amber-700 relative">
         <!-- Cork texture layers -->
@@ -65,7 +61,7 @@ try {
                 <p
                     class="text-xl text-amber-100 max-w-2xl mx-auto font-handwriting"
                 >
-                    These projects are looking for a loving home. Could you be
+                    These Purdue Hackers projects are looking for a loving home. Could you be
                     their new maintainer?
                 </p>
 
@@ -83,7 +79,7 @@ try {
                         >
                         </div>
                         <span class="font-handwriting text-2xl text-amber-900">
-                            {projectHomeText}
+                            {error ? "Project Shelter" : projectHomeText}
                         </span>
                     </div>
                 </div>
@@ -92,7 +88,7 @@ try {
             {
                 error ? (
                     <div class="max-w-md mx-auto bg-white/90 p-6 rounded-lg shadow-lg text-center">
-                        <p class="text-red-600 font-medium">Oops! {error}</p>
+                        <p class="text-red-600 font-medium">We couldn’t load the projects.</p>
                         <p class="text-gray-600 mt-2">
                             Please try again later.
                         </p>
