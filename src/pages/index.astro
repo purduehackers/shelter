@@ -3,8 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import ProjectCard from "../components/ProjectCard.astro";
 import type { ShelterProject, PayloadResponse } from "../types/shelter";
 import Footer from "../components/Footer.astro";
-
-const CMS_URL = "https://cms.purduehackers.com";
+import { CMS_URL } from "../lib/projects";
 
 let projects: ShelterProject[] = [];
 let error: string | null = null;
@@ -24,10 +23,15 @@ try {
 } catch (e) {
     error = e instanceof Error ? e.message : "Failed to load projects";
     console.error("Error fetching projects:", e);
+    Astro.response.status = 503;
+    Astro.response.headers.set("Cache-Control", "no-store");
 }
 ---
 
-<Layout title="Project Shelter - Find Your Next Project">
+<Layout
+    title="Project Shelter | Adopt a Purdue Hackers project"
+    description="Find a Purdue Hackers project that needs a new maintainer. Read what each project does and how to take it over."
+>
     <!-- Corkboard background -->
     <div class="min-h-screen bg-amber-700 relative">
         <!-- Cork texture layers -->
