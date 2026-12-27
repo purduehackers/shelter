@@ -3,12 +3,12 @@ import Layout from '../../layouts/Layout.astro';
 import type { ShelterProject } from '../../types/shelter';
 import Pin from '../../components/Pin.astro';
 import Footer from '../../components/Footer.astro';
+import { CMS_URL } from '../../lib/projects';
 
 export const prerender = false;
 
-import { CMS_URL } from '../../lib/projects';
-
 const { id } = Astro.params;
+
 let project: ShelterProject | null = null;
 if (id && /^[1-9]\d*$/.test(id)) {
   try {
@@ -22,15 +22,17 @@ if (id && /^[1-9]\d*$/.test(id)) {
   }
 }
 if (!project && Astro.response.status !== 503) Astro.response.status = 404;
-const unavailable = Astro.response.status === 503;
-const error = unavailable ? 'We couldn’t load this project.' : 'Project not found.';
+const title = project
+  ? `${project.name} | Purdue Hackers Project Shelter`
+  : Astro.response.status === 503 ? 'Failed to load project' : 'Project Not Found';
+const error = project ? null : title;
 const imageUrl = project?.image?.url ? new URL(project.image.url, CMS_URL).href : undefined;
 const summary = project?.description.replace(/\s+/g, ' ').trim() || '';
 const description = summary.length > 160 ? summary.slice(0, 157).replace(/\s+\S*$/, '') + '…' : summary;
 ---
 
 <Layout
-  title={project ? `${project.name} | Purdue Hackers Project Shelter` : error}
+  title={title}
   description={description}
   image={imageUrl}
 >
@@ -58,14 +60,12 @@ const description = summary.length > 160 ? summary.slice(0, 157).replace(/\s+\S*
         Back to all projects
       </a>
 
-      {!project ? (
+      {error ? (
         <div class="max-w-md mx-auto bg-white/90 p-6 rounded-lg shadow-lg text-center">
-          <h1 class="text-red-600 font-medium">{error}</h1>
-          <p class="text-gray-600 mt-2">
-            {unavailable ? 'Please try again later.' : 'See the projects still looking for maintainers.'}
-          </p>
+          <p class="text-red-600 font-medium">Oops! {error}</p>
+          <p class="text-gray-600 mt-2">Please try again later.</p>
         </div>
-      ) : (
+      ) : project ? (
         <div class="max-w-4xl mx-auto">
           <!-- Main card -->
           <article class="bg-white p-6 md:p-10 shadow-2xl relative">
@@ -173,7 +173,7 @@ const description = summary.length > 160 ? summary.slice(0, 157).replace(/\s+\S*
             });
           </script>
         </div>
-      )}
+      ) : null}
 
       <!-- Footer -->
       <Footer />

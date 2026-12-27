@@ -1,23 +1,31 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import ProjectCard from "../components/ProjectCard.astro";
-import type { ShelterProject } from "../types/shelter";
-import { listProjects } from "../lib/projects";
+import type { ShelterProject, PayloadResponse } from "../types/shelter";
 import Footer from "../components/Footer.astro";
+import { CMS_URL } from "../lib/projects";
 
 let projects: ShelterProject[] = [];
-let error = false;
+let error: string | null = null;
+let projectHomeText: string = "Loading...";
+
 try {
-    projects = await listProjects();
+    const response = await fetch(`${CMS_URL}/api/shelter?depth=1`);
+    if (!response.ok) {
+        throw new Error(`Failed to fetch projects: ${response.status}`);
+    }
+    const data: PayloadResponse<ShelterProject> = await response.json();
+    projects = data.docs;
+    projectHomeText =
+        projects.length > 1
+            ? `${projects.length} Projects Need Homes!`
+            : `1 Project Needs a Home!`;
 } catch (e) {
+    error = e instanceof Error ? e.message : "Failed to load projects";
     console.error("Error fetching projects:", e);
-    error = true;
     Astro.response.status = 503;
     Astro.response.headers.set("Cache-Control", "no-store");
 }
-const projectHomeText = projects.length === 1
-    ? "1 Project Needs a Home!"
-    : `${projects.length} Projects Need Homes!`;
 ---
 
 <Layout
@@ -61,7 +69,7 @@ const projectHomeText = projects.length === 1
                 <p
                     class="text-xl text-amber-100 max-w-2xl mx-auto font-handwriting"
                 >
-                    These Purdue Hackers projects are looking for a loving home. Could you be
+                    These projects are looking for a loving home. Could you be
                     their new maintainer?
                 </p>
 
@@ -79,7 +87,7 @@ const projectHomeText = projects.length === 1
                         >
                         </div>
                         <span class="font-handwriting text-2xl text-amber-900">
-                            {error ? "Project Shelter" : projectHomeText}
+                            {projectHomeText}
                         </span>
                     </div>
                 </div>
@@ -88,7 +96,7 @@ const projectHomeText = projects.length === 1
             {
                 error ? (
                     <div class="max-w-md mx-auto bg-white/90 p-6 rounded-lg shadow-lg text-center">
-                        <p class="text-red-600 font-medium">We couldn’t load the projects.</p>
+                        <p class="text-red-600 font-medium">Oops! {error}</p>
                         <p class="text-gray-600 mt-2">
                             Please try again later.
                         </p>

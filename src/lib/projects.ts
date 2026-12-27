@@ -2,7 +2,7 @@ import type { PayloadResponse, ShelterProject } from "../types/shelter";
 
 export const CMS_URL = "https://cms.purduehackers.com";
 
-// Use the same public listing for the corkboard and its sitemap.
+// Follow every public CMS page for the sitemap without changing the corkboard’s query.
 export async function listProjects() {
   const projects: ShelterProject[] = [];
   for (let page = 1; ; page++) {
